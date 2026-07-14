@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find ~/.claude -maxdepth 6 -iname \"*platform-apex*\" -o -iname \"*platform-soql*\" -o -iname \"*platform-metadata*\" -o -iname \"*platform-permission*\" -o -iname \"*experience-lwc*\" 2>/dev/null)",
+      "Read(//Users/shaileshkumar/.claude/**)",
+      "Bash(open /Users/shaileshkumar/.claude/skills/)",
+      "Bash(sf org *)",
+      "Skill(claude-api)",
+      "Skill(claude-api:*)",
+      "Bash(sf project *)",
+      "Bash(sf data *)",
+      "Bash(sf schema *)",
+      "Bash(grep -iA2 \"Type\")",
+      "Bash(rm -f force-app/main/default/flexipages/Salesforce_Assistant.flexipage-meta.xml)",
+      "Bash(rmdir force-app/main/default/flexipages)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); r=d.get\\('result',{}\\); print\\('status',d.get\\('status'\\)\\); [print\\(f['problem']\\) for f in \\(r.get\\('details',{}\\).get\\('componentFailures'\\) or []\\)]\")",
+      "Skill(artifact-design)",
+      "Skill(artifact-design:*)",
+      "Bash(git config *)",
+      "Bash(echo \"local name: [$\\(git config --local user.name\\)]\")",
+      "Bash(echo \"local email: [$\\(git config --local user.email\\)]\")",
+      "Bash(echo \"global name: [$\\(git config --global user.name\\)]\")",
+      "Bash(echo \"global email: [$\\(git config --global user.email\\)]\")",
+      "Bash(node -e \"console.log\\(require\\('./package.json'\\).scripts.precommit || 'none'\\)\")",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(GIT_TERMINAL_PROMPT=0 timeout 45 git push -u Salesforce-Assistant main)",
+      "Bash(echo \"=== exit: $? ===\")",
+      "Bash(git ls-remote *)",
+      "Bash(curl -sI \"https://github.com/shaileshkumar93/Saleforce-Assistant\")",
+      "Bash(curl -sI \"https://github.com/shaileshkumar93/Salesforce-Assistant\")",
+      "Bash(git remote *)",
+      "Bash(npm -v)",
+      "Bash(npm install *)"
+    ]
+  }
+}
