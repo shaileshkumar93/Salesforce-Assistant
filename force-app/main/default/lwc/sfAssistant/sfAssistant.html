@@ -1,244 +1,295 @@
 <template>
-    <div class="assistant">
-        <!-- ============ HERO HEADER ============ -->
-        <div class="hero">
-            <div class="hero-glow"></div>
-            <div class="hero-content">
-                <div class="hero-left">
-                    <div class="orb">
-                        <span class="orb-glyph">{providerGlyph}</span>
-                    </div>
-                    <div>
-                        <p class="hero-title">Salesforce Assistant</p>
-                        <p class="hero-subtitle">AI actions, powered by function calling</p>
-                    </div>
-                </div>
-                <template if:true={isChatView}>
-                    <div class="hero-right">
-                        <span class={creditsPillClass} title="Estimated remaining token budget">
-                            <lightning-icon icon-name="utility:coins" size="xx-small" variant="inverse"></lightning-icon>
-                            {creditsDisplay}
-                        </span>
-                        <span class="model-pill" title="Active model">
-                            <span class="pill-dot"></span>{activeModel}
-                        </span>
-                        <button class="ghost-btn" onclick={editKey} title="Change API key">
-                            <lightning-icon icon-name="utility:key" size="x-small" variant="inverse"></lightning-icon>
-                        </button>
-                    </div>
-                </template>
+  <div class="assistant">
+    <!-- ============ HERO HEADER ============ -->
+    <div class="hero">
+      <div class="hero-glow"></div>
+      <div class="hero-content">
+        <div class="hero-left">
+          <div class="orb">
+            <span class="orb-glyph">{providerGlyph}</span>
+          </div>
+          <div>
+            <p class="hero-title">Salesforce Assistant</p>
+            <p class="hero-subtitle">AI actions, powered by function calling</p>
+          </div>
+        </div>
+        <template if:true={isChatView}>
+          <div class="hero-right">
+            <span
+              class={creditsPillClass}
+              title="Estimated remaining token budget"
+            >
+              <lightning-icon
+                icon-name="utility:coins"
+                size="xx-small"
+                variant="inverse"
+              ></lightning-icon>
+              {creditsDisplay}
+            </span>
+            <span class="model-pill" title="Active model">
+              <span class="pill-dot"></span>{activeModel}
+            </span>
+            <button class="ghost-btn" onclick={editKey} title="Change API key">
+              <lightning-icon
+                icon-name="utility:key"
+                size="x-small"
+                variant="inverse"
+              ></lightning-icon>
+            </button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- ============ CONFIG SCREEN ============ -->
+    <template if:true={isConfigView}>
+      <div class="config">
+        <p class="config-lead">Connect an AI provider to get started.</p>
+
+        <p class="field-label">Choose a provider</p>
+        <div class="provider-grid" role="radiogroup" aria-label="AI provider">
+          <template for:each={providerCards} for:item="card">
+            <div
+              key={card.value}
+              class={card.cardClass}
+              role="radio"
+              tabindex="0"
+              aria-checked={card.ariaChecked}
+              data-value={card.value}
+              onclick={selectProvider}
+              onkeydown={handleProviderKey}
+            >
+              <span class="provider-glyph">{card.glyph}</span>
+              <span class="provider-name">{card.label}</span>
+              <span class="provider-sub">{card.sublabel}</span>
+              <template if:true={card.selected}>
+                <span class="check">
+                  <lightning-icon
+                    icon-name="utility:check"
+                    size="xx-small"
+                    variant="inverse"
+                  ></lightning-icon>
+                </span>
+              </template>
             </div>
+          </template>
         </div>
 
-        <!-- ============ CONFIG SCREEN ============ -->
-        <template if:true={isConfigView}>
-            <div class="config">
-                <p class="config-lead">Connect an AI provider to get started.</p>
+        <div class="field-block">
+          <lightning-input
+            type="password"
+            label="API Key"
+            value={apiKey}
+            onchange={handleKeyChange}
+            placeholder={apiKeyPlaceholder}
+          ></lightning-input>
+        </div>
+        <div class="field-block">
+          <label class="native-label" for="modelSelect">Model</label>
+          <select
+            id="modelSelect"
+            class="model-select"
+            onchange={handleModelChange}
+          >
+            <template for:each={modelOptions} for:item="opt">
+              <option key={opt.value} value={opt.value} selected={opt.selected}>
+                {opt.label}
+              </option>
+            </template>
+          </select>
+          <p class="native-help">
+            Pick a model for the selected provider. “Default” uses the
+            recommended model.
+          </p>
+        </div>
+        <div class="field-block">
+          <lightning-input
+            type="number"
+            label="Token budget (optional)"
+            value={budget}
+            onchange={handleBudgetChange}
+            placeholder="e.g. 1000000"
+            field-level-help="Sets your credit allowance. Credits left = budget minus tokens used across all requests."
+          ></lightning-input>
+        </div>
 
-                <p class="field-label">Choose a provider</p>
-                <div class="provider-grid" role="radiogroup" aria-label="AI provider">
-                    <template for:each={providerCards} for:item="card">
-                        <div
-                            key={card.value}
-                            class={card.cardClass}
-                            role="radio"
-                            tabindex="0"
-                            aria-checked={card.ariaChecked}
-                            data-value={card.value}
-                            onclick={selectProvider}
-                            onkeydown={handleProviderKey}
+        <button class="cta" onclick={saveKey} disabled={saveDisabled}>
+          <template if:true={isSaving}>Saving…</template>
+          <template if:false={isSaving}>{ctaLabel}</template>
+        </button>
+      </div>
+    </template>
+
+    <!-- ============ CHAT SCREEN ============ -->
+    <template if:true={isChatView}>
+      <!-- token usage strip -->
+      <div class="usage-strip">
+        <div class="stat">
+          <span class="stat-num">{sessionPrompt}</span>
+          <span class="stat-label">Prompt</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat">
+          <span class="stat-num">{sessionCompletion}</span>
+          <span class="stat-label">Completion</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat stat_total">
+          <span class="stat-num">{sessionTotal}</span>
+          <span class="stat-label">Total tokens</span>
+        </div>
+      </div>
+
+      <div class="messages">
+        <template if:false={hasMessages}>
+          <div class="empty">
+            <div class="empty-orb">{providerGlyph}</div>
+            <p class="empty-title">How can I help?</p>
+            <div class="suggestions">
+              <button
+                class="chip"
+                data-text="What's the weather in London?"
+                onclick={fillSuggestion}
+              >
+                🌤️ Weather in London
+              </button>
+              <button
+                class="chip"
+                data-text="Get account info for Acme"
+                onclick={fillSuggestion}
+              >
+                🏢 Account info for Acme
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <template for:each={messages} for:item="msg">
+          <div key={msg.id} class={msg.rowClass}>
+            <div class="avatar">{msg.avatar}</div>
+            <div class="bubble-wrap">
+              <div class={msg.bubbleClass}>{msg.text}</div>
+              <template if:true={msg.hasAccounts}>
+                <template for:each={msg.accounts} for:item="acct">
+                  <div key={acct.recordId} class="acct-card">
+                    <div class="acct-head">
+                      <lightning-icon
+                        icon-name="standard:account"
+                        size="small"
+                      ></lightning-icon>
+                      <span class="acct-name">{acct.name}</span>
+                    </div>
+                    <div class="acct-scroll">
+                      <table class="acct-table">
+                        <thead>
+                          <tr>
+                            <template for:each={acct.fields} for:item="f">
+                              <th key={f.label} scope="col">{f.label}</th>
+                            </template>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <template for:each={acct.fields} for:item="f">
+                              <td key={f.label}>{f.value}</td>
+                            </template>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </template>
+              </template>
+              <template if:true={msg.hasAccountTable}>
+                <div class="acct-card">
+                  <div class="acct-head">
+                    <lightning-icon
+                      icon-name="standard:account"
+                      size="small"
+                    ></lightning-icon>
+                    <span class="acct-name"
+                      >{msg.accountTable.count} Accounts</span
+                    >
+                  </div>
+                  <div class="acct-scroll">
+                    <table class="acct-table">
+                      <thead>
+                        <tr>
+                          <template
+                            for:each={msg.accountTable.columns}
+                            for:item="col"
+                          >
+                            <th key={col.key} scope="col">{col.label}</th>
+                          </template>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template
+                          for:each={msg.accountTable.rows}
+                          for:item="row"
                         >
-                            <span class="provider-glyph">{card.glyph}</span>
-                            <span class="provider-name">{card.label}</span>
-                            <span class="provider-sub">{card.sublabel}</span>
-                            <template if:true={card.selected}>
-                                <span class="check">
-                                    <lightning-icon icon-name="utility:check" size="xx-small" variant="inverse"></lightning-icon>
-                                </span>
+                          <tr key={row.key}>
+                            <template for:each={row.cells} for:item="cell">
+                              <td key={cell.key}>{cell.value}</td>
                             </template>
-                        </div>
-                    </template>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-
-                <div class="field-block">
-                    <lightning-input
-                        type="password"
-                        label="API Key"
-                        value={apiKey}
-                        onchange={handleKeyChange}
-                        placeholder="Paste your secret API key"
-                    ></lightning-input>
-                </div>
-                <div class="field-block">
-                    <lightning-input
-                        type="text"
-                        label="Model (optional)"
-                        value={model}
-                        onchange={handleModelChange}
-                        placeholder={modelPlaceholder}
-                        field-level-help="Leave blank to use a sensible default for the selected provider."
-                    ></lightning-input>
-                </div>
-                <div class="field-block">
-                    <lightning-input
-                        type="number"
-                        label="Token budget (optional)"
-                        value={budget}
-                        onchange={handleBudgetChange}
-                        placeholder="e.g. 1000000"
-                        field-level-help="Sets your credit allowance. Credits left = budget minus tokens used across all requests."
-                    ></lightning-input>
-                </div>
-
-                <button class="cta" onclick={saveKey} disabled={saveDisabled}>
-                    <template if:true={isSaving}>Connecting…</template>
-                    <template if:false={isSaving}>Connect &amp; Start →</template>
-                </button>
+              </template>
+              <template if:true={msg.meta}>
+                <p class="bubble-meta">{msg.meta}</p>
+              </template>
             </div>
+          </div>
         </template>
 
-        <!-- ============ CHAT SCREEN ============ -->
-        <template if:true={isChatView}>
-            <!-- token usage strip -->
-            <div class="usage-strip">
-                <div class="stat">
-                    <span class="stat-num">{sessionPrompt}</span>
-                    <span class="stat-label">Prompt</span>
-                </div>
-                <div class="stat-divider"></div>
-                <div class="stat">
-                    <span class="stat-num">{sessionCompletion}</span>
-                    <span class="stat-label">Completion</span>
-                </div>
-                <div class="stat-divider"></div>
-                <div class="stat stat_total">
-                    <span class="stat-num">{sessionTotal}</span>
-                    <span class="stat-label">Total tokens</span>
-                </div>
+        <template if:true={isSending}>
+          <div class="msg msg_bot">
+            <div class="avatar">{providerGlyph}</div>
+            <div class="bubble bubble_bot typing">
+              <span class="dot"></span><span class="dot"></span
+              ><span class="dot"></span>
             </div>
-
-            <div class="messages">
-                <template if:false={hasMessages}>
-                    <div class="empty">
-                        <div class="empty-orb">{providerGlyph}</div>
-                        <p class="empty-title">How can I help?</p>
-                        <div class="suggestions">
-                            <button
-                                class="chip"
-                                data-text="What's the weather in London?"
-                                onclick={fillSuggestion}
-                            >🌤️ Weather in London</button>
-                            <button
-                                class="chip"
-                                data-text="Get account info for Acme"
-                                onclick={fillSuggestion}
-                            >🏢 Account info for Acme</button>
-                        </div>
-                    </div>
-                </template>
-
-                <template for:each={messages} for:item="msg">
-                    <div key={msg.id} class={msg.rowClass}>
-                        <div class="avatar">{msg.avatar}</div>
-                        <div class="bubble-wrap">
-                            <div class={msg.bubbleClass}>{msg.text}</div>
-                            <template if:true={msg.hasAccounts}>
-                                <template for:each={msg.accounts} for:item="acct">
-                                    <div key={acct.recordId} class="acct-card">
-                                        <div class="acct-head">
-                                            <lightning-icon
-                                                icon-name="standard:account"
-                                                size="small"
-                                            ></lightning-icon>
-                                            <span class="acct-name">{acct.name}</span>
-                                        </div>
-                                        <div class="acct-scroll">
-                                            <table class="acct-table">
-                                                <thead>
-                                                    <tr>
-                                                        <template for:each={acct.fields} for:item="f">
-                                                            <th key={f.label} scope="col">{f.label}</th>
-                                                        </template>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    <tr>
-                                                        <template for:each={acct.fields} for:item="f">
-                                                            <td key={f.label}>{f.value}</td>
-                                                        </template>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                </template>
-                            </template>
-                            <template if:true={msg.hasAccountTable}>
-                                <div class="acct-card">
-                                    <div class="acct-head">
-                                        <lightning-icon icon-name="standard:account" size="small"></lightning-icon>
-                                        <span class="acct-name">{msg.accountTable.count} Accounts</span>
-                                    </div>
-                                    <div class="acct-scroll">
-                                        <table class="acct-table">
-                                            <thead>
-                                                <tr>
-                                                    <template for:each={msg.accountTable.columns} for:item="col">
-                                                        <th key={col.key} scope="col">{col.label}</th>
-                                                    </template>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <template for:each={msg.accountTable.rows} for:item="row">
-                                                    <tr key={row.key}>
-                                                        <template for:each={row.cells} for:item="cell">
-                                                            <td key={cell.key}>{cell.value}</td>
-                                                        </template>
-                                                    </tr>
-                                                </template>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </template>
-                            <template if:true={msg.meta}>
-                                <p class="bubble-meta">{msg.meta}</p>
-                            </template>
-                        </div>
-                    </div>
-                </template>
-
-                <template if:true={isSending}>
-                    <div class="msg msg_bot">
-                        <div class="avatar">{providerGlyph}</div>
-                        <div class="bubble bubble_bot typing">
-                            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                        </div>
-                    </div>
-                </template>
-            </div>
-
-            <!-- composer -->
-            <div class="composer">
-                <textarea
-                    class="composer-input"
-                    oninput={handleMessageChange}
-                    onkeydown={handleKeyDown}
-                    placeholder="Ask me anything… (Ctrl/⌘ + Enter to send)"
-                    rows="1"
-                ></textarea>
-                <button
-                    class="clear-btn"
-                    onclick={clearChat}
-                    disabled={isSending}
-                    title="Clear conversation"
-                >
-                    <lightning-icon icon-name="utility:delete" size="x-small"></lightning-icon>
-                </button>
-                <button class="send-btn" onclick={send} disabled={sendDisabled} title="Send">
-                    <lightning-icon icon-name="utility:send" size="x-small" variant="inverse"></lightning-icon>
-                </button>
-            </div>
+          </div>
         </template>
-    </div>
+      </div>
+
+      <!-- composer -->
+      <div class="composer">
+        <textarea
+          class="composer-input"
+          oninput={handleMessageChange}
+          onkeydown={handleKeyDown}
+          placeholder="Ask me anything… (Ctrl/⌘ + Enter to send)"
+          rows="1"
+        ></textarea>
+        <button
+          class="clear-btn"
+          onclick={clearChat}
+          disabled={isSending}
+          title="Clear conversation"
+        >
+          <lightning-icon
+            icon-name="utility:delete"
+            size="x-small"
+          ></lightning-icon>
+        </button>
+        <button
+          class="send-btn"
+          onclick={send}
+          disabled={sendDisabled}
+          title="Send"
+        >
+          <lightning-icon
+            icon-name="utility:send"
+            size="x-small"
+            variant="inverse"
+          ></lightning-icon>
+        </button>
+      </div>
+    </template>
+  </div>
 </template>

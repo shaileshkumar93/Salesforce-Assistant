@@ -13,21 +13,22 @@ Gemini**; the key is stored server‑side and never leaves Apex.
 ## Highlights
 
 - 🧠 **Real function calling** across three providers (OpenAI, Claude, Gemini) behind one shared tool schema.
-- 🔌 **Bring‑your‑own‑key** — pick a provider, paste a key, optionally choose a model. Stored in a protected custom setting.
+- 💬 **Conversation memory** — recent turns are sent with each request (a text‑only sliding window), so the assistant keeps context across the chat instead of treating every message as new.
+- 🔌 **Bring‑your‑own‑key** — pick a provider and choose a model from a **per‑provider dropdown**. Stored in a protected custom setting; switch models later **without re‑entering the key**.
 - 🛠️ **Built‑in tools** — current weather, single‑Account lookup, and multi‑Account listing, all rendered as clean tables.
 - 📊 **Token & credit tracking** — every request's usage is shown live and logged to a custom object; set a token budget to see "credits left."
 - 🎨 **Polished LWC UI** — gradient hero, provider tiles, chat bubbles, typing indicator, and light/dark theme support.
-- ✅ **Fully tested** — 32 Apex tests with `HttpCalloutMock` coverage for all three providers.
+- ✅ **Fully tested** — 35 Apex tests with `HttpCalloutMock` coverage for all three providers.
 
 ---
 
 ## How it works
 
-Every request is sent to the model together with the available tool definitions.
-The model decides whether to call a tool; Apex executes it, feeds the result
-back, and the model composes the final answer. That's two round‑trips per
-request — the **tool round** and the **answer round** — and their token usage is
-summed.
+Every request is sent to the model together with the available tool definitions
+**and the recent conversation history**, so the model has context. The model
+decides whether to call a tool; Apex executes it, feeds the result back, and the
+model composes the final answer. That's two round‑trips per request — the
+**tool round** and the **answer round** — and their token usage is summed.
 
 ```mermaid
 sequenceDiagram
@@ -40,11 +41,11 @@ sequenceDiagram
   participant SF as Salesforce / Weather API
 
   User->>LWC: Type request & Send
-  LWC->>Ctrl: processRequest(userMessage)
+  LWC->>Ctrl: processRequest(userMessage, history)
   Ctrl->>Ctrl: read key + model from openAICreds__c
-  Ctrl->>Svc: run(provider, key, model, message)
+  Ctrl->>Svc: run(provider, key, model, message, history)
   Note over Svc,AI: Round 1 — tool round
-  Svc->>AI: message + tool definitions
+  Svc->>AI: history + message + tool definitions
   AI-->>Svc: tool call (e.g. list_accounts, limit = 5)
   Svc->>Fn: execute(toolName, args)
   Fn->>SF: SOQL query / HTTP callout
@@ -88,25 +89,31 @@ instead of guessing.
 | `get_account_info(nameOrId)` | Finds one Account by name or 15/18‑char Id.                                   | A detail table; asks you to disambiguate if several match.  |
 | `list_accounts(limit)`       | Lists Accounts (1–200), ordered by name.                                      | A rows table; asks "how many?" when you say "all accounts." |
 
+When a tool returns records, the LWC renders them as a table and the assistant
+keeps its text to a short confirmation — it's instructed **not** to restate the
+data or print its own table, which avoids duplicate/placeholder output.
+
 ---
 
 ## Component reference
 
 ### Apex (`force-app/main/default/classes/`)
 
-| Class                 | Role                                                                                                           |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `AssistantController` | `@AuraEnabled` entry points: read/save credentials, run a request, log usage.                                  |
-| `LLMService`          | The provider‑agnostic function‑calling loop (OpenAI, Anthropic, Gemini request/response shapes).               |
-| `AssistantFunctions`  | The tool implementations (`get_weather`, `get_account_info`, `list_accounts`) + structured results for the UI. |
-| `AssistantException`  | Domain exception for credential/callout/tool failures.                                                         |
-| `*Test` + `*Mock`     | 32 tests; `LLMServiceMock` / `AssistantWeatherMock` simulate the external APIs.                                |
+| Class                 | Role                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `AssistantController` | `@AuraEnabled` entry points: read/save credentials, run a request, log usage.                                                           |
+| `LLMService`          | The provider‑agnostic function‑calling loop (OpenAI, Anthropic, Gemini shapes); prepends conversation history (`ChatTurn`) for context. |
+| `AssistantFunctions`  | The tool implementations (`get_weather`, `get_account_info`, `list_accounts`) + structured results for the UI.                          |
+| `AssistantException`  | Domain exception for credential/callout/tool failures.                                                                                  |
+| `*Test` + `*Mock`     | 35 tests; `LLMServiceMock` / `AssistantWeatherMock` simulate the external APIs.                                                         |
 
 ### Lightning Web Component (`force-app/main/default/lwc/sfAssistant/`)
 
-The two‑screen UI: a setup screen (provider tiles, API key, model, token budget)
-and a chat screen (message bubbles, account tables, token/credit indicators). It
-sets its own workspace tab label via `lightning/platformWorkspaceApi`.
+The two‑screen UI: a setup screen (provider tiles, API key, a **per‑provider
+model dropdown**, and token budget) and a chat screen (message bubbles, account
+tables, token/credit indicators). It sends the recent conversation with each
+request for context, and sets its own workspace tab label via
+`lightning/platformWorkspaceApi`.
 
 ### Data model (`force-app/main/default/objects/`)
 
@@ -157,19 +164,48 @@ Then in the org: **App Launcher → Salesforce Assistant**.
 
 ## Use it
 
-1. On first load, pick a **provider**, paste its **API key**, optionally set a **model** and a **token budget**, and click **Connect & Start**.
+1. On first load, pick a **provider**, paste its **API key**, choose a **model** from the dropdown (or leave it on "Default"), optionally set a **token budget**, and click **Connect & Start**.
 2. Chat away. Try:
    - _"What's the weather in London?"_
    - _"Get account info for Acme"_
    - _"List all accounts"_ → it asks how many → _"10"_
+   - Follow‑ups work too, e.g. _"and its phone number?"_ — the assistant remembers the conversation.
 
-**Default models** (used when you leave the Model field blank):
+**Switching model or provider later:** click **API Key** in the header, change the
+**Model** dropdown (or provider tile), leave the API Key field blank to keep your
+saved key, and click **Save changes**.
 
-| Provider           | Default model      |
-| ------------------ | ------------------ |
-| OpenAI             | `gpt-4o-mini`      |
-| Anthropic (Claude) | `claude-opus-4-8`  |
-| Gemini             | `gemini-2.0-flash` |
+**Model choices** are a curated per‑provider dropdown. Each list starts with a
+**"Default — …"** option:
+
+| Provider           | Default model      | Also available in the dropdown                     |
+| ------------------ | ------------------ | -------------------------------------------------- |
+| OpenAI             | `gpt-4o-mini`      | `gpt-4o`, `gpt-4.1`, `gpt-4.1-mini`, `gpt-4-turbo` |
+| Anthropic (Claude) | `claude-opus-4-8`  | `claude-sonnet-5`, `claude-haiku-4-5`              |
+| Gemini             | `gemini-2.0-flash` | `gemini-1.5-pro`, `gemini-1.5-flash`               |
+
+> Tip: `gpt-4o-mini` is the cheapest but weakest at multi‑turn tool reasoning.
+> For the most reliable behavior, choose **`gpt-4o`** (or a Claude/Gemini model).
+> The reasoning models (`o1`/`o3`) use a different API shape and aren't included.
+
+---
+
+## Conversation memory & token usage
+
+The assistant keeps context by sending recent turns with each request, with a few
+techniques to keep that cheap:
+
+- **Sliding window** — the LWC sends only the **last 10 turns**; Apex additionally
+  caps history at **20 messages** as a safety net, so token cost stays roughly flat
+  instead of growing every turn.
+- **Text‑only history** — only the question/answer text is replayed, not the bulky
+  `tool_use` / `tool_result` payloads (an account list can be thousands of tokens).
+- Memory is **per session** (client‑side) and resets on page reload. The **Clear**
+  button starts a fresh conversation.
+
+Future options for longer memory at bounded cost: rolling summarization (compact
+old turns into a short summary), token‑based trimming, provider prompt caching,
+and server‑side persistence of the conversation.
 
 ---
 
@@ -208,4 +244,6 @@ All external calls are mocked, so the suite runs without hitting real APIs.
 
 - The app uses **console navigation** so the LWC tab can set its own label via the Workspace API.
 - Function calling makes **two provider round‑trips** per request; usage is summed across both.
+- Conversation memory is **client‑side and per session** — it resets on page reload (server‑side persistence is a possible enhancement).
+- The model dropdown lists are **curated in the component** (`MODEL_OPTIONS` in `sfAssistant.js`); add new model IDs there when providers release them.
 - API version: **67.0**.
