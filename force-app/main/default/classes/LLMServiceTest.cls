@@ -223,6 +223,34 @@ private class LLMServiceTest {
   }
 
   @isTest
+  static void debugCapturesRequestAndResponse() {
+    Test.setMock(HttpCalloutMock.class, new LLMServiceMock('openai', 'NOTOOL'));
+    Test.startTest();
+    LLMService.LLMResult result = LLMService.run(
+      'openai',
+      'sk-test',
+      null,
+      'Hi',
+      null
+    );
+    Test.stopTest();
+    System.assertEquals(
+      1,
+      result.debug.size(),
+      'One callout should be captured.'
+    );
+    System.assertEquals(200, result.debug[0].statusCode);
+    System.assert(
+      result.debug[0].requestBody.contains('gpt-4o-mini'),
+      'Request body should be captured.'
+    );
+    System.assert(
+      result.debug[0].responseBody.contains('Hello there!'),
+      'Response body should be captured.'
+    );
+  }
+
+  @isTest
   static void blankApiKeyThrows() {
     try {
       LLMService.run('openai', '', null, 'Hi');

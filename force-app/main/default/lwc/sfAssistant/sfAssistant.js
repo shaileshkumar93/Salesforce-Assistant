@@ -375,6 +375,16 @@ export default class SfAssistant extends LightningElement {
         : null;
     const accountTable =
       !isUser && result ? this.buildTableView(result.accountTable) : null;
+    const debug =
+      !isUser && result && result.debug && result.debug.length
+        ? result.debug.map((d, i) => ({
+            key: "d" + i,
+            label: d.label,
+            statusCode: d.statusCode,
+            requestBody: d.requestBody,
+            responseBody: d.responseBody
+          }))
+        : null;
     this.messages = [
       ...this.messages,
       {
@@ -385,6 +395,8 @@ export default class SfAssistant extends LightningElement {
         hasAccounts: !!accounts,
         accountTable,
         hasAccountTable: !!accountTable,
+        debug,
+        hasDebug: !!debug,
         isUser,
         isError: !!isError,
         avatar: isUser ? "🙂" : this.providerGlyph,

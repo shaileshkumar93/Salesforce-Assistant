@@ -242,6 +242,22 @@
               <template if:true={msg.meta}>
                 <p class="bubble-meta">{msg.meta}</p>
               </template>
+              <template if:true={msg.hasDebug}>
+                <details class="debug">
+                  <summary class="debug-summary">
+                    🔍 Request / Response (debug)
+                  </summary>
+                  <template for:each={msg.debug} for:item="d">
+                    <div key={d.key} class="debug-entry">
+                      <p class="debug-label">{d.label} — HTTP {d.statusCode}</p>
+                      <p class="debug-sub">Request body sent to the API</p>
+                      <pre class="debug-pre">{d.requestBody}</pre>
+                      <p class="debug-sub">Response body returned</p>
+                      <pre class="debug-pre">{d.responseBody}</pre>
+                    </div>
+                  </template>
+                </details>
+              </template>
             </div>
           </div>
         </template>

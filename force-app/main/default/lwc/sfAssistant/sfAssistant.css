@@ -563,6 +563,64 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* debug: raw request / response viewer */
+.debug {
+  margin-top: 0.4rem;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 0.35rem 0.6rem;
+}
+
+.debug-summary {
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+  user-select: none;
+}
+
+.debug-summary::-webkit-details-marker {
+  display: none;
+}
+
+.debug-entry {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+.debug-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.debug-sub {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-weak);
+  margin: 0.4rem 0 0.15rem;
+}
+
+.debug-pre {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  background: #0f1117;
+  color: #d6d8e5;
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* account table card */
 .acct-card {
   margin-top: 0.5rem;

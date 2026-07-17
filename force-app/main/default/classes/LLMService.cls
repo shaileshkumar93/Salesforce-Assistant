@@ -61,10 +61,24 @@ public with sharing class LLMService {
     public List<AssistantFunctions.AccountCard> accounts = new List<AssistantFunctions.AccountCard>();
     @AuraEnabled
     public AssistantFunctions.AccountTable accountTable;
+    @AuraEnabled
+    public List<DebugEntry> debug = new List<DebugEntry>();
 
     private void recalcTotal() {
       totalTokens = promptTokens + completionTokens;
     }
+  }
+
+  /** Raw request/response bodies for one LLM callout (for the UI debug view). */
+  public class DebugEntry {
+    @AuraEnabled
+    public String label;
+    @AuraEnabled
+    public Integer statusCode;
+    @AuraEnabled
+    public String requestBody;
+    @AuraEnabled
+    public String responseBody;
   }
 
   /** A prior conversation turn sent from the client to preserve context. */
@@ -78,6 +92,9 @@ public with sharing class LLMService {
   // Keep only the most recent N history messages to bound token usage.
   @TestVisible
   private static final Integer MAX_HISTORY_MESSAGES = 20;
+
+  // Captured raw request/response bodies for the current transaction (debug view).
+  private static List<DebugEntry> debugLog = new List<DebugEntry>();
 
   /**
    * Executes the user request against the given provider and returns the
@@ -114,6 +131,7 @@ public with sharing class LLMService {
     List<ChatTurn> hist = trimHistory(history);
 
     AssistantFunctions.resetCollectedAccounts();
+    debugLog = new List<DebugEntry>();
     LLMResult result;
     if (normalized == 'anthropic' || normalized == 'claude') {
       result = callAnthropic(apiKey, resolvedModel, userMessage, hist);
@@ -128,6 +146,7 @@ public with sharing class LLMService {
     result.model = resolvedModel;
     result.accounts = AssistantFunctions.getCollectedAccounts();
     result.accountTable = AssistantFunctions.getCollectedTable();
+    result.debug = debugLog;
     return result;
   }
 
@@ -725,6 +744,14 @@ public with sharing class LLMService {
     request.setBody(JSON.serialize(body, true));
     HttpResponse response = new Http().send(request);
     Integer status = response.getStatusCode();
+    // Capture request/response BODIES only (never headers or the URL), so the API
+    // key is not exposed. Pretty-print both for a readable debug view.
+    DebugEntry entry = new DebugEntry();
+    entry.label = label + ' · call ' + (debugLog.size() + 1);
+    entry.statusCode = status;
+    entry.requestBody = JSON.serializePretty(body);
+    entry.responseBody = prettyJson(response.getBody());
+    debugLog.add(entry);
     if (status < 200 || status >= 300) {
       throw new AssistantException(
         'The ' +
@@ -743,5 +770,18 @@ public with sharing class LLMService {
       return '';
     }
     return body.length() > 300 ? body.substring(0, 300) : body;
+  }
+
+  // Re-serialize a JSON string with indentation for a readable debug view.
+  // Falls back to the raw text if it isn't valid JSON (e.g. an error page).
+  private static String prettyJson(String raw) {
+    if (String.isBlank(raw)) {
+      return raw;
+    }
+    try {
+      return JSON.serializePretty(JSON.deserializeUntyped(raw));
+    } catch (Exception e) {
+      return raw;
+    }
   }
 }
